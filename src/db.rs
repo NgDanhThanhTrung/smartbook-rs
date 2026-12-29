@@ -96,7 +96,29 @@ pub fn init(path: &str) -> rusqlite::Result<Connection> {
            isbn TEXT NOT NULL,
            cell_id TEXT NOT NULL,
            seller_id INTEGER NOT NULL,
-           created_at INTEGER NOT NULL);",
+           created_at INTEGER NOT NULL);
+         CREATE TABLE IF NOT EXISTS listings(
+           id INTEGER PRIMARY KEY AUTOINCREMENT,
+           user_id INTEGER NOT NULL,
+           title TEXT NOT NULL,
+           author TEXT NOT NULL DEFAULT '',
+           cond TEXT NOT NULL DEFAULT '',
+           price INTEGER NOT NULL,
+           descr TEXT NOT NULL DEFAULT '',
+           pay_type TEXT NOT NULL DEFAULT 'bank',
+           pay_info TEXT NOT NULL DEFAULT '',
+           contact TEXT NOT NULL DEFAULT '',
+           status TEXT NOT NULL DEFAULT 'open',
+           created_at INTEGER NOT NULL);
+         CREATE TABLE IF NOT EXISTS deals(
+           id INTEGER PRIMARY KEY AUTOINCREMENT,
+           listing_id INTEGER NOT NULL,
+           buyer_id INTEGER NOT NULL,
+           seller_id INTEGER NOT NULL,
+           status TEXT NOT NULL DEFAULT 'interested',
+           created_at INTEGER NOT NULL,
+           updated_at INTEGER NOT NULL,
+           UNIQUE(listing_id, buyer_id));",
     )?;
     migrate(&c)?;
     seed(&c)?;

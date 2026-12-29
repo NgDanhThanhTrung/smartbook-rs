@@ -6,6 +6,7 @@ const IC = {
   dash: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>',
   cab: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M3 8l2-4h14l2 4M9 8v12M15 8v12"/></svg>',
   shop: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 01-8 0"/></svg>',
+  market: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.6 13.4L11 3H4v7l9.6 10.4a2 2 0 002.8 0l4.2-4.2a2 2 0 000-2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>',
   tk: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>',
   qt: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>',
   gt: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>',
@@ -15,12 +16,13 @@ const NAV = [
   { id: 'dash', label: 'Tổng quan', icon: IC.dash },
   { id: 'tu', label: 'Tủ thông minh', icon: IC.cab },
   { id: 'mua', label: 'Mua sách', icon: IC.shop },
+  { id: 'market', label: 'Chợ sách', icon: IC.market },
   { id: 'tk', label: 'Tài khoản', icon: IC.tk },
   { id: 'qt', label: 'Quy trình', icon: IC.qt },
   { id: 'gt', label: 'Giới thiệu', icon: IC.gt },
   { id: 'admin', label: 'Admin', icon: IC.admin, adminOnly: true },
 ];
-const NAV_SECTIONS = [['Học tập', ['dash', 'tu', 'mua']], ['Tài khoản & khác', ['tk', 'qt', 'gt', 'admin']]];
+const NAV_SECTIONS = [['Học tập', ['dash', 'tu', 'mua', 'market']], ['Tài khoản & khác', ['tk', 'qt', 'gt', 'admin']]];
 export const NAV_BY_ID = Object.fromEntries(NAV.map(n => [n.id, n]));
 
 /* ---------- sidebar / router ---------- */

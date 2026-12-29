@@ -4,6 +4,7 @@ import { $, toast, modal, closeModal, addToCart, inCart, updateCartBar } from '.
 import { paint, handle, tick } from './cabinet.js';
 import { render } from './router.js';
 import { openBook, getPickedStar } from './views/mua.js';
+import { submitListing, toggleForm as mktToggleForm } from './views/market.js';
 import { loadShop } from './views/shared.js';
 
 /* ---------- actions ---------- */
@@ -110,6 +111,8 @@ async function dispatch(a) {
     }
     return;
   }
+  if (a == 'mkt:form') { if (!S.U) { toast('Đăng nhập để đăng bán'); return; } mktToggleForm(); return; }
+  if (a == 'mkt:post') { submitListing(); return; }
   if (a.startsWith('go:')) { location.hash = '#/' + a.slice(3); return; }
   try { await handle(a); } catch (err) { toast(err.message); render(); }
 }

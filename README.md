@@ -26,6 +26,7 @@ Yêu cầu: Rust toolchain (windows-gnu) + MinGW gcc. Binary: `target\debug\smar
 - **Rate-limit login**: sai 5 lần → khóa 5 phút (cột `failed`, `locked_until` trên `users`)
 - **Giỏ hàng / đơn nhiều cuốn**: `POST /api/orders {isbns:[...]}` → 1 đơn gồm nhiều `order_items`, một mã QR mở tất cả ngăn cùng lúc 30 giây
 - **Đánh giá sách**: `GET/POST /api/reviews?isbn=` — 1 user 1 review/sách (upsert), hiển thị sao + nhận xét trong modal chi tiết
+- **Chợ sách cũ** (`#/market`): user đăng tin bán sách kèm hình thức nhận tiền — `pay_type=bank` (STK) hoặc `qr`; người mua tìm/lọc tin, xem STK/QR + liên hệ, bấm "Báo người bán" → notification cho seller; chủ tin đóng (đã bán) hoặc xóa
 - **Theo dõi ngành/môn**: `GET/POST /api/follows` — target `major:X` / `course:Y`; dashboard & trang Mua sách hiện "sách trong ngành bạn"
 - **Thông báo**: `GET /api/notifications`, `POST /api/notifications/read` — chuông 🔔 trên topbar; tự tạo khi có người bán sách thuộc ngành/môn bạn theo dõi
 - **Lịch sử bán**: `GET /api/sales/mine` — mỗi lần SELL ghi vào bảng `sales`
@@ -51,6 +52,10 @@ Yêu cầu: Rust toolchain (windows-gnu) + MinGW gcc. Binary: `target\debug\smar
 | GET | `/api/notifications` | thông báo + số chưa đọc |
 | POST | `/api/notifications/read` `{id?}` | đánh dấu đã đọc (1 cái hoặc tất cả) |
 | GET | `/api/sales/mine` | lịch sử sách đã bán |
+| GET/POST | `/api/listings?q=` | chợ sách: danh sách tin / đăng tin `{title,price,pay_type,pay_info,...}` |
+| POST | `/api/listings/{id}/interest` | báo người bán (tạo notification) |
+| POST | `/api/listings/{id}/close` | chủ tin đánh dấu đã bán |
+| POST | `/api/listings/{id}/delete` | chủ tin xóa tin |
 | POST | `/api/reset` | reset demo (giữ tài khoản, reviews, follows) |
 
 ## Admin
@@ -61,7 +66,7 @@ Yêu cầu: Rust toolchain (windows-gnu) + MinGW gcc. Binary: `target\debug\smar
 
 ## Database
 
-SQLite file `smartbook.db` (tự tạo, WAL mode, tự migrate khi mở). Bảng: `users`, `sessions`, `catalog`, `cells`, `orders`, `order_items`, `reviews`, `follows`, `notifications`, `sales`.
+SQLite file `smartbook.db` (tự tạo, WAL mode, tự migrate khi mở). Bảng: `users`, `sessions`, `catalog`, `cells`, `orders`, `order_items`, `reviews`, `follows`, `notifications`, `sales`, `listings`.
 
 Lưu ý seed: mỗi lần khởi động, các ngăn B01–B12 đang trống sẽ được nạp lại sách mẫu — demo luôn có hàng; sách người dùng tự bán vào ngăn khác không bị ảnh hưởng.
 

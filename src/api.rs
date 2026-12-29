@@ -1276,6 +1276,423 @@ async fn admin_orders(
     Ok(Json(json!({"orders": orders})))
 }
 
+// ---------- chợ sách (listings) ----------
+
+#[derive(Serialize)]
+struct ListingJson {
+    id: i64,
+    username: String,
+    title: String,
+    author: String,
+    cond: String,
+    price: i64,
+    descr: String,
+    pay_type: String,
+    pay_info: String,
+    contact: String,
+    status: String,
+    created_at: i64,
+    mine: bool,
+}
+
+#[derive(Deserialize)]
+struct ListingIn {
+    title: String,
+    #[serde(default)]
+    author: String,
+    #[serde(default)]
+    cond: String,
+    price: i64,
+    #[serde(default)]
+    descr: String,
+    pay_type: String,
+    pay_info: String,
+    #[serde(default)]
+    contact: String,
+}
+
+fn listing_row(r: &rusqlite::Row, my_id: Option<i64>) -> rusqlite::Result<ListingJson> {
+    let uid: i64 = r.get(1)?;
+    Ok(ListingJson {
+        id: r.get(0)?,
+        username: r.get(9)?,
+        title: r.get(2)?,
+        author: r.get(3)?,
+        cond: r.get(4)?,
+        price: r.get(5)?,
+        descr: r.get(6)?,
+        pay_type: r.get(7)?,
+        pay_info: r.get(8)?,
+        contact: r.get(10)?,
+        status: r.get(11)?,
+        created_at: r.get(12)?,
+        mine: my_id == Some(uid),
+    })
+}
+
+const LISTING_COLS: &str =
+    "l.id,l.user_id,l.title,l.author,l.cond,l.price,l.descr,l.pay_type,l.pay_info,u.username,l.contact,l.status,l.created_at";
+const LISTING_FROM: &str = "FROM listings l JOIN users u ON u.id=l.user_id";
+
+#[derive(Deserialize)]
+struct ListingQuery {
+    #[serde(default)]
+    q: String,
+    #[serde(default)]
+    cond: String,
+    #[serde(default)]
+    pay: String,
+}
+
+async fn list_listings(
+    State(s): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Query(q): Query<ListingQuery>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let db = s.db.lock().unwrap();
+    let my_id = user(&headers, &db).map(|(i, _)| i);
+    let needle = q.q.trim().to_string();
+    let cond = q.cond.trim().to_string();
+    let pay = q.pay.trim().to_string();
+    let mut st = db
+        .prepare(&format!(
+            "SELECT {LISTING_COLS} {LISTING_FROM}
+             WHERE (?1='' OR l.title LIKE '%'||?1||'%' OR l.author LIKE '%'||?1||'%')
+               AND (?2='' OR l.cond=?2) AND (?3='' OR l.pay_type=?3)
+             ORDER BY l.created_at DESC LIMIT 200"
+        ))
+        .map_err(ioerr)?;
+    let rows = st
+        .query_map(params![needle, cond, pay], |r| listing_row(r, my_id))
+        .map_err(ioerr)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(ioerr)?;
+    Ok(Json(json!({"listings": rows})))
+}
+
+async fn create_listing(
+    State(s): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(b): Json<ListingIn>,
+) -> Result<Response, (StatusCode, String)> {
+    let title = b.title.trim().to_string();
+    if title.len() < 3 || title.len() > 200 {
+        return err(StatusCode::BAD_REQUEST, "Tên sách 3–200 ký tự");
+    }
+    if !(1000..=100_000_000).contains(&b.price) {
+        return err(StatusCode::BAD_REQUEST, "Giá từ 1.000đ đến 100.000.000đ");
+    }
+    if !["bank", "qr"].contains(&b.pay_type.as_str()) {
+        return err(StatusCode::BAD_REQUEST, "Hình thức thanh toán không hợp lệ");
+    }
+    let pay_info = b.pay_info.trim();
+    if pay_info.is_empty() || pay_info.len() > 500 {
+        return err(StatusCode::BAD_REQUEST, "Cần thông tin nhận tiền (STK hoặc ghi chú QR), tối đa 500 ký tự");
+    }
+    let db = s.db.lock().unwrap();
+    let (uid, _) = need_user(&headers, &db)?;
+    db.execute(
+        "INSERT INTO listings(user_id,title,author,cond,price,descr,pay_type,pay_info,contact,created_at)
+         VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
+        params![
+            uid, title,
+            b.author.trim(), b.cond.trim(), b.price, b.descr.trim(),
+            b.pay_type, pay_info, b.contact.trim(), db::now()
+        ],
+    )
+    .map_err(ioerr)?;
+    Ok(Json(json!({"ok": true, "id": db.last_insert_rowid()})).into_response())
+}
+
+fn load_listing(db: &Connection, id: i64) -> Option<(i64, String)> {
+    // (user_id, status)
+    db.query_row("SELECT user_id,status FROM listings WHERE id=?1", [id], |r| {
+        Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+    })
+    .optional()
+    .ok()?
+}
+
+async fn listing_interest(
+    State(s): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> Result<Response, (StatusCode, String)> {
+    let db = s.db.lock().unwrap();
+    let (uid, name) = need_user(&headers, &db)?;
+    let Some((owner, status)) = load_listing(&db, id) else {
+        return err(StatusCode::NOT_FOUND, "Không tìm thấy tin đăng");
+    };
+    if status != "open" {
+        return err(StatusCode::CONFLICT, "Tin đã đóng");
+    }
+    if owner == uid {
+        return err(StatusCode::BAD_REQUEST, "Không thể quan tâm tin của chính mình");
+    }
+    let title: String = db
+        .query_row("SELECT title FROM listings WHERE id=?1", [id], |r| r.get(0))
+        .map_err(ioerr)?;
+    let body = format!("{} quan tâm sách \"{}\" bạn đang bán", name, title);
+    // chống spam: đã báo rồi thì bỏ qua
+    let dup: bool = db
+        .query_row(
+            "SELECT COUNT(*)>0 FROM notifications WHERE user_id=?1 AND kind='interest' AND body=?2",
+            params![owner, body],
+            |r| r.get(0),
+        )
+        .unwrap_or(false);
+    if !dup {
+        let _ = db.execute(
+            "INSERT INTO notifications(user_id,kind,body,link,created_at) VALUES(?1,'interest',?2,'#/market',?3)",
+            params![owner, body, db::now()],
+        );
+    }
+    Ok(Json(json!({"ok": true})).into_response())
+}
+
+async fn listing_close(
+    State(s): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> Result<Response, (StatusCode, String)> {
+    let db = s.db.lock().unwrap();
+    let (uid, _) = need_user(&headers, &db)?;
+    let Some((owner, status)) = load_listing(&db, id) else {
+        return err(StatusCode::NOT_FOUND, "Không tìm thấy tin đăng");
+    };
+    if owner != uid {
+        return err(StatusCode::FORBIDDEN, "Chỉ chủ tin mới đóng được");
+    }
+    if status != "open" {
+        return err(StatusCode::CONFLICT, "Tin đã đóng trước đó");
+    }
+    db.execute("UPDATE listings SET status='sold' WHERE id=?1", [id])
+        .map_err(ioerr)?;
+    Ok(Json(json!({"ok": true})).into_response())
+}
+
+async fn listing_delete(
+    State(s): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> Result<Response, (StatusCode, String)> {
+    let db = s.db.lock().unwrap();
+    let (uid, _) = need_user(&headers, &db)?;
+    let Some((owner, _)) = load_listing(&db, id) else {
+        return err(StatusCode::NOT_FOUND, "Không tìm thấy tin đăng");
+    };
+    if owner != uid {
+        return err(StatusCode::FORBIDDEN, "Chỉ chủ tin mới xóa được");
+    }
+    db.execute("DELETE FROM listings WHERE id=?1", [id])
+        .map_err(ioerr)?;
+    Ok(Json(json!({"ok": true})).into_response())
+}
+
+// ---------- deals (giao dịch chợ sách) ----------
+
+#[derive(Serialize)]
+struct DealJson {
+    id: i64,
+    listing_id: i64,
+    title: String,
+    price: i64,
+    pay_type: String,
+    pay_info: String,
+    status: String,
+    role: String, // 'buy' | 'sell'
+    counterparty: String,
+    created_at: i64,
+    updated_at: i64,
+}
+
+const DEAL_COLS: &str = "d.id,d.listing_id,l.title,l.price,l.pay_type,l.pay_info,d.status,d.buyer_id,d.seller_id,d.created_at,d.updated_at";
+const DEAL_FROM: &str = "FROM deals d JOIN listings l ON l.id=d.listing_id";
+
+async fn my_deals(
+    State(s): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> Result<Response, (StatusCode, String)> {
+    let db = s.db.lock().unwrap();
+    let (uid, _) = need_user(&headers, &db)?;
+    let mut st = db
+        .prepare(&format!(
+            "SELECT {DEAL_COLS}, bu.username, su.username {DEAL_FROM}
+             JOIN users bu ON bu.id=d.buyer_id JOIN users su ON su.id=d.seller_id
+             WHERE d.buyer_id=?1 OR d.seller_id=?1
+             ORDER BY d.updated_at DESC LIMIT 100"
+        ))
+        .map_err(ioerr)?;
+    let rows = st
+        .query_map([uid], |r| {
+            let buyer: i64 = r.get(7)?;
+            let is_buy = buyer == uid;
+            Ok(DealJson {
+                id: r.get(0)?,
+                listing_id: r.get(1)?,
+                title: r.get(2)?,
+                price: r.get(3)?,
+                pay_type: r.get(4)?,
+                pay_info: r.get(5)?,
+                status: r.get(6)?,
+                role: if is_buy { "buy" } else { "sell" }.into(),
+                counterparty: r.get(if is_buy { 12 } else { 11 })?,
+                created_at: r.get(9)?,
+                updated_at: r.get(10)?,
+            })
+        })
+        .map_err(ioerr)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(ioerr)?;
+    Ok(Json(json!({"deals": rows})).into_response())
+}
+
+fn deal_notify(db: &Connection, to: i64, body: String) {
+    let _ = db.execute(
+        "INSERT INTO notifications(user_id,kind,body,link,created_at) VALUES(?1,'deal',?2,'#/market',?3)",
+        params![to, body, db::now()],
+    );
+}
+
+// buyer tạo deal mua tin
+async fn create_deal(
+    State(s): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> Result<Response, (StatusCode, String)> {
+    let db = s.db.lock().unwrap();
+    let (uid, name) = need_user(&headers, &db)?;
+    let row = db
+        .query_row(
+            "SELECT user_id,status,title FROM listings WHERE id=?1",
+            [id],
+            |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)),
+        )
+        .optional()
+        .map_err(ioerr)?;
+    let Some((owner, status, title)) = row else {
+        return err(StatusCode::NOT_FOUND, "Không tìm thấy tin đăng");
+    };
+    if status != "open" {
+        return err(StatusCode::CONFLICT, "Tin đã đóng");
+    }
+    if owner == uid {
+        return err(StatusCode::BAD_REQUEST, "Không thể mua tin của chính mình");
+    }
+    let existing: Option<(i64, String)> = db
+        .query_row(
+            "SELECT id,status FROM deals WHERE listing_id=?1 AND buyer_id=?2",
+            params![id, uid],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(ioerr)?;
+    let now = db::now();
+    if let Some((deal_id, st)) = existing {
+        if st != "cancelled" {
+            return err(StatusCode::CONFLICT, "Bạn đã đặt mua tin này rồi");
+        }
+        // đơn cũ đã hủy → mở lại
+        db.execute(
+            "UPDATE deals SET status='interested', updated_at=?2 WHERE id=?1",
+            params![deal_id, now],
+        )
+        .map_err(ioerr)?;
+    } else {
+        db.execute(
+            "INSERT INTO deals(listing_id,buyer_id,seller_id,status,created_at,updated_at) VALUES(?1,?2,?3,'interested',?4,?4)",
+            params![id, uid, owner, now],
+        )
+        .map_err(ioerr)?;
+    }
+    deal_notify(&db, owner, format!("{} muốn mua sách \"{}\" của bạn — kiểm tra đơn chợ", name, title));
+    Ok(Json(json!({"ok": true})).into_response())
+}
+
+fn load_deal(db: &Connection, id: i64) -> Option<(i64, i64, i64, String)> {
+    // (listing_id, buyer_id, seller_id, status)
+    db.query_row(
+        "SELECT listing_id,buyer_id,seller_id,status FROM deals WHERE id=?1",
+        [id],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+    )
+    .optional()
+    .ok()?
+}
+
+// buyer báo đã chuyển khoản
+async fn deal_pay(
+    State(s): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> Result<Response, (StatusCode, String)> {
+    let db = s.db.lock().unwrap();
+    let (uid, name) = need_user(&headers, &db)?;
+    let Some((_, buyer, seller, status)) = load_deal(&db, id) else {
+        return err(StatusCode::NOT_FOUND, "Không tìm thấy đơn");
+    };
+    if buyer != uid {
+        return err(StatusCode::FORBIDDEN, "Chỉ người mua mới báo thanh toán được");
+    }
+    if status != "interested" {
+        return err(StatusCode::CONFLICT, "Đơn không ở trạng thái chờ thanh toán");
+    }
+    db.execute("UPDATE deals SET status='paid', updated_at=?2 WHERE id=?1", params![id, db::now()])
+        .map_err(ioerr)?;
+    deal_notify(&db, seller, format!("{} báo đã chuyển khoản cho đơn của bạn", name));
+    Ok(Json(json!({"ok": true})).into_response())
+}
+
+// seller xác nhận đã giao → hoàn tất, đóng tin
+async fn deal_done(
+    State(s): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> Result<Response, (StatusCode, String)> {
+    let db = s.db.lock().unwrap();
+    let (uid, name) = need_user(&headers, &db)?;
+    let Some((listing_id, buyer, seller, status)) = load_deal(&db, id) else {
+        return err(StatusCode::NOT_FOUND, "Không tìm thấy đơn");
+    };
+    if seller != uid {
+        return err(StatusCode::FORBIDDEN, "Chỉ người bán mới xác nhận giao hàng được");
+    }
+    if status != "paid" {
+        return err(StatusCode::CONFLICT, "Đơn chưa thanh toán");
+    }
+    let now = db::now();
+    db.execute("UPDATE deals SET status='done', updated_at=?2 WHERE id=?1", params![id, now])
+        .map_err(ioerr)?;
+    db.execute("UPDATE listings SET status='sold' WHERE id=?1 AND status='open'", [listing_id])
+        .map_err(ioerr)?;
+    deal_notify(&db, buyer, format!("{} đã giao sách — giao dịch hoàn tất", name));
+    Ok(Json(json!({"ok": true})).into_response())
+}
+
+// hai bên đều hủy được (khi chưa done)
+async fn deal_cancel(
+    State(s): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> Result<Response, (StatusCode, String)> {
+    let db = s.db.lock().unwrap();
+    let (uid, name) = need_user(&headers, &db)?;
+    let Some((_, buyer, seller, status)) = load_deal(&db, id) else {
+        return err(StatusCode::NOT_FOUND, "Không tìm thấy đơn");
+    };
+    if buyer != uid && seller != uid {
+        return err(StatusCode::FORBIDDEN, "Không phải đơn của bạn");
+    }
+    if status == "done" || status == "cancelled" {
+        return err(StatusCode::CONFLICT, "Đơn đã kết thúc");
+    }
+    db.execute("UPDATE deals SET status='cancelled', updated_at=?2 WHERE id=?1", params![id, db::now()])
+        .map_err(ioerr)?;
+    let other = if buyer == uid { seller } else { buyer };
+    deal_notify(&db, other, format!("{} đã hủy một đơn chợ", name));
+    Ok(Json(json!({"ok": true})).into_response())
+}
+
 pub fn routes() -> Router<Arc<AppState>> {
     Router::new()
         .route("/api/register", post(register))
@@ -1302,6 +1719,15 @@ pub fn routes() -> Router<Arc<AppState>> {
         .route("/api/admin/overview", get(admin_overview))
         .route("/api/admin/users", get(admin_users))
         .route("/api/admin/orders", get(admin_orders))
+        .route("/api/listings", get(list_listings).post(create_listing))
+        .route("/api/listings/{id}/interest", post(listing_interest))
+        .route("/api/listings/{id}/close", post(listing_close))
+        .route("/api/listings/{id}/delete", post(listing_delete))
+        .route("/api/listings/{id}/deal", post(create_deal))
+        .route("/api/deals/mine", get(my_deals))
+        .route("/api/deals/{id}/pay", post(deal_pay))
+        .route("/api/deals/{id}/done", post(deal_done))
+        .route("/api/deals/{id}/cancel", post(deal_cancel))
 }
 
 async fn reset_demo(

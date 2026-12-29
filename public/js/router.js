@@ -8,9 +8,10 @@ import { vMua } from './views/mua.js';
 import { vTk } from './views/tk.js';
 import { vQt, vGt } from './views/qt.js';
 import { vAdmin, loadAdmin } from './views/admin.js';
+import { vMarket, loadMarket, setMarketQ, setMarketFilter } from './views/market.js';
 import { loadShop, bookCard } from './views/shared.js';
 
-const VIEWS = { dash: vDash, tu: vTu, mua: vMua, tk: vTk, qt: vQt, gt: vGt, admin: vAdmin };
+const VIEWS = { dash: vDash, tu: vTu, mua: vMua, tk: vTk, qt: vQt, gt: vGt, admin: vAdmin, market: vMarket };
 
 function afterRender(page) {
   if (page == 'tu') {
@@ -30,6 +31,18 @@ function afterRender(page) {
     paintPager();
   }
   if (page == 'admin' && S.U?.role == 'admin') loadAdmin();
+  if (page == 'market') {
+    const mq = $('#mktq');
+    if (mq) {
+      let deb;
+      mq.addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(() => { setMarketQ(mq.value); loadMarket(); }, 350); });
+    }
+    const mc = $('#mktcond');
+    if (mc) mc.addEventListener('change', () => { setMarketFilter('cond', mc.value); loadMarket(); });
+    const mp = $('#mktpay');
+    if (mp) mp.addEventListener('change', () => { setMarketFilter('pay', mp.value); loadMarket(); });
+    loadMarket();
+  }
 }
 
 /* ---------- shop paint (không re-render cả trang) ---------- */
