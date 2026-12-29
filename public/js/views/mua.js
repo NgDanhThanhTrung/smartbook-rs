@@ -48,6 +48,9 @@ function starPicker() {
   return `<span id="star-pick">${[1, 2, 3, 4, 5].map(i => `<button class="star" data-star="${i}" style="font-size:22px;color:var(--amber)">★</button>`).join('')}</span>`;
 }
 
+let pickedStar = 0;
+export const getPickedStar = () => pickedStar;
+
 function paintReviews(b) {
   const box = document.getElementById('rev-box');
   if (!box || S.bookModalIsbn != b.isbn) return;
@@ -56,11 +59,10 @@ function paintReviews(b) {
  ${rd.reviews.length ? rd.reviews.map(r => `<div class="rev"><b>${esc(r.username)}</b> <span class="stars">${stars(r.rating)}</span> <small class="muted">${fmtDate(r.created_at)}</small><p style="font-size:13.5px;margin-top:4px">${esc(r.text) || '<i class="muted">Không có nhận xét</i>'}</p></div>`).join('') : '<p class="muted">Chưa có đánh giá nào.</p>'}
  ${S.U ? `<div class="rev-form"><div class="row" style="margin:8px 0">${starPicker()}<span id="star-val" class="muted" style="font-size:13px">Chọn số sao</span></div>
  <div class="row"><input id="rev-text" placeholder="Nhận xét của bạn (tối đa 1000 ký tự)…" style="flex:1;min-width:200px" maxlength="1000"><button class="btn sm" data-a="review:${b.isbn}">Gửi đánh giá</button></div></div>` : '<p class="muted" style="margin-top:10px"><a href="#/tk">Đăng nhập</a> để viết đánh giá.</p>'}`;
-  let picked = 0;
+  pickedStar = 0;
   box.querySelectorAll('[data-star]').forEach((el, i) => el.onclick = () => {
-    picked = i + 1;
-    document.getElementById('star-val').textContent = picked + ' sao';
-    box.querySelectorAll('[data-star]').forEach((s, j) => s.style.opacity = j < picked ? 1 : .3);
+    pickedStar = i + 1;
+    document.getElementById('star-val').textContent = pickedStar + ' sao';
+    box.querySelectorAll('[data-star]').forEach((s, j) => s.style.opacity = j < pickedStar ? 1 : .3);
   });
-  window._pickedStar = () => picked;
 }

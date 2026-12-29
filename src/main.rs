@@ -3,7 +3,8 @@ use std::sync::{Arc, Mutex};
 
 #[tokio::main]
 async fn main() {
-    let conn = db::init("smartbook.db").expect("không mở được database");
+    let db_path = std::env::var("DATABASE_PATH").unwrap_or_else(|_| "smartbook.db".into());
+    let conn = db::init(&db_path).expect("không mở được database");
     let state = Arc::new(AppState {
         db: Mutex::new(conn),
     });

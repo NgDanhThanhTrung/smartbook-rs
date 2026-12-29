@@ -39,6 +39,6 @@ export function vDash() {
   <div class="panel"><h2>🗄 Tủ sách hiện tại</h2>${cab('<p style="text-align:center;opacity:.8;margin-bottom:8px">Màn hình chờ</p>')}<p class="muted" style="font-size:13px;text-align:center">Xanh: có sách. Vàng: đặt trước. Xám: trống. Cửa bật ra: đang mở.</p></div>
   <div><div class="panel"><h2>⚡ Truy cập nhanh</h2><div class="row">${btn('go:tu', 'Tủ thông minh', 'g')}${btn('go:mua', 'Mua sách', 'g')}${btn('go:tk', 'Tài khoản', 'g')}${btn('go:qt', 'Quy trình', 'g')}</div></div>
   ${recent.length ? `<div class="panel"><h2>📋 Đơn gần đây</h2>${recent.map(orderRow).join('')}</div>` : ''}
-  <div class="panel"><h2>📖 Thông tin dự án</h2><p class="muted" style="font-size:14px">Demo full-stack: <b>Rust + Axum + SQLite</b>. Đăng ký/đăng nhập để mua, bán và nhận sách tại tủ. Giao dịch giả lập, không trừ tiền thật.</p></div></div>
+  <div class="panel"><h2>📖 Smart Book Cabinet</h2><p class="muted" style="font-size:14px">Nền tảng mua bán giáo trình cũ ngay trong trường: đăng bán chỉ trong vài chạm, đặt nhiều cuốn một lúc, nhận sách tại tủ thông minh. Phù hợp sinh viên muốn tiết kiệm mà vẫn có giáo trình chất lượng.</p></div></div>
  </div>`;
 }

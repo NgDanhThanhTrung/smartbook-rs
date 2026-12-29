@@ -3,7 +3,7 @@ import { S, loadAll, reset } from './store.js';
 import { $, toast, modal, closeModal, addToCart, inCart, updateCartBar } from './ui.js';
 import { paint, handle, tick } from './cabinet.js';
 import { render } from './router.js';
-import { openBook } from './views/mua.js';
+import { openBook, getPickedStar } from './views/mua.js';
 import { loadShop } from './views/shared.js';
 
 /* ---------- actions ---------- */
@@ -83,7 +83,7 @@ async function dispatch(a) {
   if (a.startsWith('review:')) {
     const isbn = a.slice(7);
     const txt = $('#rev-text') ? $('#rev-text').value : '';
-    const picked = window._pickedStar ? window._pickedStar() : 0;
+    const picked = getPickedStar();
     if (!picked) { toast('Hãy chọn số sao'); return; }
     try {
       await api('/reviews', 'POST', { isbn, rating: picked, text: txt });
@@ -119,6 +119,7 @@ document.addEventListener('click', async e => {
   const t = e.target.closest('[data-a]'); if (!t) return;
   const a = t.dataset.a;
   if (a == 'reset') {
+    if (!S.U) { toast('Đăng nhập để reset dữ liệu demo'); return; }
     modal(`<h3>Reset dữ liệu demo?</h3><p>Toàn bộ đơn hàng, giỏ hàng, thông báo và trạng thái tủ sẽ được khôi phục về ban đầu (tài khoản, đánh giá và theo dõi được giữ lại).</p><div class="row"><button class="btn g" id="m-cancel">Hủy</button><button class="btn" id="m-ok">Reset</button></div>`);
     $('#m-cancel').onclick = closeModal;
     $('#m-ok').onclick = async () => {

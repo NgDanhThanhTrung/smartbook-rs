@@ -16,7 +16,8 @@ fn err<T>(code: StatusCode, msg: &str) -> Result<T, (StatusCode, String)> {
 }
 
 fn ioerr(e: rusqlite::Error) -> (StatusCode, String) {
-    (StatusCode::INTERNAL_SERVER_ERROR, e.to_string())
+    eprintln!("db error: {e}");
+    (StatusCode::INTERNAL_SERVER_ERROR, "Lỗi máy chủ".into())
 }
 
 #[derive(Serialize, Clone)]
@@ -232,8 +233,8 @@ async fn register(
     Json(b): Json<Creds>,
 ) -> Result<Response, (StatusCode, String)> {
     let username = b.username.trim().to_string();
-    if username.len() < 3 || b.password.len() < 4 {
-        return err(StatusCode::BAD_REQUEST, "Tên ≥3 ký tự, mật khẩu ≥4 ký tự");
+    if username.len() < 3 || b.password.len() < 6 {
+        return err(StatusCode::BAD_REQUEST, "Tên ≥3 ký tự, mật khẩu ≥6 ký tự");
     }
     let db = s.db.lock().unwrap();
     let exists: bool = db
@@ -268,6 +269,7 @@ async fn login(
     Json(b): Json<Creds>,
 ) -> Result<Response, (StatusCode, String)> {
     let db = s.db.lock().unwrap();
+    let _ = db.execute("DELETE FROM sessions WHERE expires_at < ?1", [db::now()]);
     let row = db
         .query_row(
             "SELECT id,pass_hash,username,role,failed,locked_until FROM users WHERE username=?1",
@@ -954,7 +956,7 @@ async fn add_review(
     if !(1..=5).contains(&b.rating) {
         return err(StatusCode::BAD_REQUEST, "Đánh giá từ 1 đến 5 sao");
     }
-    if b.text.len() > 1000 {
+    if b.text.trim().chars().count() > 1000 {
         return err(StatusCode::BAD_REQUEST, "Nhận xét tối đa 1000 ký tự");
     }
     let db = s.db.lock().unwrap();
@@ -1302,8 +1304,12 @@ pub fn routes() -> Router<Arc<AppState>> {
         .route("/api/admin/orders", get(admin_orders))
 }
 
-async fn reset_demo(State(s): State<Arc<AppState>>) -> Response {
+async fn reset_demo(
+    State(s): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> Result<Response, (StatusCode, String)> {
     let db = s.db.lock().unwrap();
+    need_user(&headers, &db)?;
     let _ = db.execute_batch(
         "DELETE FROM order_items;
          DELETE FROM orders;
@@ -1324,5 +1330,5 @@ async fn reset_demo(State(s): State<Arc<AppState>>) -> Response {
          UPDATE cells SET isbn='9786040001010' WHERE id='B11';
          UPDATE cells SET isbn='9786040001111' WHERE id='B12';",
     );
-    Json(json!({"ok": true})).into_response()
+    Ok(Json(json!({"ok": true})).into_response())
 }

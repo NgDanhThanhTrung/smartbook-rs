@@ -4,7 +4,7 @@ import { btn, esc, vnd, fmtDate } from '../ui.js';
 export function vTk() {
   if (!S.U) return `<div class="hero"><h1>Tài khoản</h1><p>Đăng nhập để mua, bán và nhận sách tại tủ thông minh.</p></div>
  <div class="two"><div class="panel"><h2>Đăng nhập</h2><div class="frm"><input id="lu" placeholder="Tên đăng nhập" autocomplete="username"><input id="lp" type="password" placeholder="Mật khẩu" autocomplete="current-password">${btn('login', 'ĐĂNG NHẬP')}</div></div>
- <div class="panel"><h2>Tạo tài khoản</h2><div class="frm"><input id="ru" placeholder="Tên đăng nhập (≥3 ký tự)" autocomplete="username"><input id="rp" type="password" placeholder="Mật khẩu (≥4 ký tự)" autocomplete="new-password">${btn('register', 'ĐĂNG KÝ')}</div><small class="muted">Mật khẩu hash Argon2, session cookie 7 ngày. Sai 5 lần bị khóa 5 phút.</small></div></div>`;
+ <div class="panel"><h2>Tạo tài khoản</h2><div class="frm"><input id="ru" placeholder="Tên đăng nhập (≥3 ký tự)" autocomplete="username"><input id="rp" type="password" placeholder="Mật khẩu (≥6 ký tự)" autocomplete="new-password">${btn('register', 'ĐĂNG KÝ')}</div><small class="muted">Mật khẩu được bảo vệ an toàn. Nhập sai 5 lần liên tiếp tài khoản sẽ tạm khóa 5 phút.</small></div></div>`;
   const st = { pending: 'Chờ thanh toán', paid: 'Đã thanh toán · chờ nhận', done: 'Đã nhận sách', cancelled: 'Đã hủy' };
   const majors = (S.stats && S.stats.majors) || [];
   const courses = (S.stats && S.stats.courses) || [];
