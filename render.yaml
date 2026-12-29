@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: smartbook-rs
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: SMARTBOOK_ADMINS
+        sync: false
