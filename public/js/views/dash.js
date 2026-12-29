@@ -9,18 +9,21 @@ const IC = {
   check: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>',
   db: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>',
 };
-const stats = [
-  { ic: IC.box, bg: 'linear-gradient(135deg,#3b82f6,#6366f1)', n: full, l: 'Bản sách trong tủ' },
-  { ic: IC.clock, bg: 'linear-gradient(135deg,#f59e0b,#f97316)', n: pending + paid, l: 'Đơn đang xử lý' },
-  { ic: IC.check, bg: 'linear-gradient(135deg,#22c55e,#16a34a)', n: done, l: 'Đơn đã hoàn tất' },
-  { ic: IC.db, bg: 'linear-gradient(135deg,#a855f7,#7c3aed)', n: st.catalog_total ?? '–', l: 'Đầu sách trong hệ thống' },
-];
+function statsOf(full, pending, paid, done, catalogTotal) {
+  return [
+    { ic: IC.box, bg: 'linear-gradient(135deg,#3b82f6,#6366f1)', n: full, l: 'Bản sách trong tủ' },
+    { ic: IC.clock, bg: 'linear-gradient(135deg,#f59e0b,#f97316)', n: pending + paid, l: 'Đơn đang xử lý' },
+    { ic: IC.check, bg: 'linear-gradient(135deg,#22c55e,#16a34a)', n: done, l: 'Đơn đã hoàn tất' },
+    { ic: IC.db, bg: 'linear-gradient(135deg,#a855f7,#7c3aed)', n: catalogTotal ?? '–', l: 'Đầu sách trong hệ thống' },
+  ];
+}
 
 export function vDash() {
   const full = S.cells.filter(c => c.status == 'full').length;
   const pending = S.orders.filter(o => o.status == 'pending').length;
   const paid = S.orders.filter(o => o.status == 'paid').length;
   const done = S.orders.filter(o => o.status == 'done').length;
+  const stats = statsOf(full, pending, paid, done, (S.stats || {}).catalog_total);
   const recent = S.orders.slice(0, 4);
   const chips = [`${full} bản trong tủ`, `${pending} đơn chờ thanh toán`, `${paid} đơn chờ nhận`, `${done} đơn đã hoàn tất`];
   const st = S.stats || {};
